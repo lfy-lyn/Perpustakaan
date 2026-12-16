@@ -250,6 +250,28 @@ it('menambah buku dengan relasi kategori dan penerbit', function () {
         ->and($buku->penerbit->is($penerbit))->toBeTrue();
 });
 
+it('menyimpan harga penggantian pada buku', function () {
+    $kategori = Kategori::factory()->create();
+    $penerbit = Penerbit::factory()->create();
+    $this->actingAs($this->admin);
+
+    Livewire::test('pages::admin.buku.index')
+        ->call('create')
+        ->set('isbn', '9786020000011')
+        ->set('judul', 'Buku Berganti Harga')
+        ->set('pengarang', 'Penulis Uji')
+        ->set('tahun_terbit', '2024')
+        ->set('jumlah_halaman', '200')
+        ->set('kategori_id', (string) $kategori->id)
+        ->set('penerbit_id', (string) $penerbit->id)
+        ->set('harga_penggantian', '150000.50')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(Buku::where('isbn', '9786020000011')->firstOrFail()->harga_penggantian)
+        ->toBe('150000.50');
+});
+
 it('memvalidasi isbn unik dan field wajib pada buku', function () {
     $ada = Buku::factory()->create(['isbn' => '9786020000002']);
     $this->actingAs($this->admin);
