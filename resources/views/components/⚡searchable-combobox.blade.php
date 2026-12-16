@@ -6,7 +6,6 @@ use App\Models\Penerbit;
 use App\Models\Rak;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use InvalidArgumentException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Modelable;
 use Livewire\Component;
@@ -108,7 +107,7 @@ new class extends Component {
             'rak' => Rak::query()
                 ->select(['id', 'kode_rak', 'nama_rak', 'lokasi'])
                 ->orderBy('kode_rak'),
-            default => throw new InvalidArgumentException('Sumber combobox tidak valid.'),
+            default => throw new \InvalidArgumentException('Sumber combobox tidak valid.'),
         };
     }
 
@@ -125,7 +124,7 @@ new class extends Component {
                     ->where('kode_rak', 'like', $term)
                     ->orWhere('nama_rak', 'like', $term)
                     ->orWhere('lokasi', 'like', $term),
-                default => throw new InvalidArgumentException('Sumber combobox tidak valid.'),
+                default => throw new \InvalidArgumentException('Sumber combobox tidak valid.'),
             };
         });
     }
@@ -172,7 +171,7 @@ new class extends Component {
             ];
         }
 
-        throw new InvalidArgumentException('Tipe data combobox tidak valid.');
+        throw new \InvalidArgumentException('Tipe data combobox tidak valid.');
     }
 
     public function render()
@@ -192,19 +191,28 @@ new class extends Component {
             this.$nextTick(() => {
                 const input = this.$refs.input.getBoundingClientRect()
                 const gap = 8
-                const dropdownHeight = Math.min(240, window.innerHeight - gap * 2)
-                const belowSpace = window.innerHeight - input.bottom
-                const aboveSpace = input.top
-                const openAbove = belowSpace < dropdownHeight + gap && aboveSpace > belowSpace
+                const desiredHeight = Math.min(240, window.innerHeight - gap * 2)
+                const panel = this.$refs.input.closest('[data-combobox-panel]')
+                const submitButton = panel?.querySelector('button[type=submit]')
+                const actionRow = submitButton?.parentElement
+                const panelTop = panel?.getBoundingClientRect().top ?? gap
+                const bottomBoundary = Math.min(
+                    window.innerHeight - gap,
+                    actionRow ? actionRow.getBoundingClientRect().top - gap : window.innerHeight - gap,
+                )
+                const belowSpace = Math.max(0, bottomBoundary - input.bottom - gap)
+                const aboveSpace = Math.max(0, input.top - panelTop - gap)
+                const openAbove = belowSpace < desiredHeight / 2 && aboveSpace > belowSpace
+                const dropdownHeight = Math.max(80, Math.min(desiredHeight, openAbove ? aboveSpace : belowSpace))
                 const top = openAbove
                     ? Math.max(gap, input.top - dropdownHeight - gap)
-                    : Math.min(input.bottom + gap, window.innerHeight - dropdownHeight - gap)
+                    : input.bottom + gap
                 const left = Math.max(
                     gap,
                     Math.min(input.left, window.innerWidth - input.width - gap),
                 )
 
-                this.dropdownStyle = 'top: ' + top + 'px; left: ' + left + 'px; width: ' + input.width + 'px;'
+                this.dropdownStyle = 'top: ' + top + 'px; left: ' + left + 'px; width: ' + input.width + 'px; max-height: ' + dropdownHeight + 'px;'
             })
         },
     }"

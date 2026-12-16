@@ -2,7 +2,7 @@
 
 <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:items-center"
     wire:click.self="closeModal" x-data x-on:keydown.escape.window="$wire.closeModal()">
-    <div class="my-auto w-full {{ $maxWidth }} rounded-xl bg-white p-6 shadow-xl">
+    <div data-combobox-panel class="my-auto w-full {{ $maxWidth }} rounded-xl bg-white p-6 shadow-xl">
         <div class="mb-5 flex items-center justify-between">
             <h2 class="text-lg font-bold text-gray-800">{{ $title }}</h2>
 
