@@ -64,12 +64,15 @@ foreach ($halaman as $nama => $rute) {
 it('menolak action master data dari petugas', function () {
     $this->actingAs(User::factory()->petugas()->create());
     $kategori = Kategori::factory()->create();
+    $eksemplar = Eksemplar::factory()->create();
 
     Livewire::test('pages::admin.kategori.index')->call('delete', $kategori->id)->assertForbidden();
     Livewire::test('pages::admin.penerbit.index')->call('create')->assertForbidden();
     Livewire::test('pages::admin.rak.index')->call('create')->assertForbidden();
     Livewire::test('pages::admin.buku.index')->call('create')->assertForbidden();
     Livewire::test('pages::admin.eksemplar.index')->call('create')->assertForbidden();
+    Livewire::test('pages::admin.eksemplar.index')->call('openStatusModal', $eksemplar->id)->assertForbidden();
+    Livewire::test('pages::admin.eksemplar.index')->call('saveStatus')->assertForbidden();
 
     expect(Kategori::find($kategori->id))->not->toBeNull();
 });
