@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('peminjaman', function (Blueprint $table) {
             $table->id();
             $table->foreignId('anggota_id')->constrained('anggotas')->onDelete('cascade');
-            $table->foreignId('user_id')->constrained('users')->nullable()->onDelete('set null');
+            $table->foreignId('user_id')->nullable()->constrained('users')->onDelete('set null');
             $table->timestamp('tanggal_pinjam');
             $table->timestamps();
         });

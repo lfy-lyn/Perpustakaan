@@ -364,9 +364,10 @@ it('menambah eksemplar untuk buku tertentu dengan kode unik', function () {
     $this->actingAs($this->admin);
 
     $test = Livewire::test('pages::admin.eksemplar.index')
-        ->set('bukuFilter', (string) $buku->id)
         ->call('create')
-        ->assertSet('buku_id', (string) $buku->id);
+        ->assertSet('buku_id', '');
+
+    $test->set('buku_id', (string) $buku->id);
 
     expect($test->get('kode_eksemplar'))->not->toBe('');
 
@@ -390,28 +391,80 @@ it('menolak kode eksemplar ganda', function () {
         ->assertHasErrors(['kode_eksemplar']);
 });
 
-it('tidak membolehkan status dipinjam diatur manual', function () {
-    $eksemplar = Eksemplar::factory()->create();
+it('tidak membolehkan status dipinjam dipilih saat menambah eksemplar', function () {
+    $buku = Buku::factory()->create();
+    $rak = Rak::factory()->create();
     $this->actingAs($this->admin);
 
     Livewire::test('pages::admin.eksemplar.index')
-        ->call('edit', $eksemplar->id)
+        ->call('create')
+        ->set('buku_id', (string) $buku->id)
+        ->set('rak_id', (string) $rak->id)
+        ->set('kode_eksemplar', 'EKS-INVALID-STATUS')
         ->set('status', 'dipinjam')
         ->call('save')
         ->assertHasErrors(['status']);
 });
 
-it('mengubah status eksemplar menjadi rusak', function () {
+it('tidak mengubah status eksemplar saat menyimpan data edit', function () {
     $eksemplar = Eksemplar::factory()->create();
+    $rakBaru = Rak::factory()->create();
     $this->actingAs($this->admin);
 
     Livewire::test('pages::admin.eksemplar.index')
         ->call('edit', $eksemplar->id)
+        ->set('rak_id', (string) $rakBaru->id)
+        ->set('kode_eksemplar', 'KODE-EDIT-1')
         ->set('status', 'rusak')
         ->call('save')
         ->assertHasNoErrors();
 
+    expect($eksemplar->fresh()->status)->toBe('tersedia')
+        ->and($eksemplar->fresh()->rak_id)->toBe($rakBaru->id)
+        ->and($eksemplar->fresh()->kode_eksemplar)->toBe('KODE-EDIT-1');
+});
+
+it('mengubah status eksemplar melalui kontrol status terpisah', function () {
+    $eksemplar = Eksemplar::factory()->create();
+    $this->actingAs($this->admin);
+
+    Livewire::test('pages::admin.eksemplar.index')
+        ->call('openStatusModal', $eksemplar->id)
+        ->assertSet('showStatusModal', true)
+        ->set('statusBaru', 'rusak')
+        ->call('saveStatus')
+        ->assertHasNoErrors()
+        ->assertSet('showStatusModal', false);
+
     expect($eksemplar->fresh()->status)->toBe('rusak');
+});
+
+it('menutup modal status lewat tombol tutup tanpa menyimpan perubahan', function () {
+    $eksemplar = Eksemplar::factory()->create();
+    $this->actingAs($this->admin);
+
+    Livewire::test('pages::admin.eksemplar.index')
+        ->call('openStatusModal', $eksemplar->id)
+        ->set('statusBaru', 'rusak')
+        ->assertSee('<button type="button" wire:click="closeStatusModal"', false)
+        ->call('closeStatusModal')
+        ->assertSet('showStatusModal', false)
+        ->assertSet('statusBaru', 'tersedia');
+
+    expect($eksemplar->fresh()->status)->toBe('tersedia');
+});
+
+it('menolak status transaksi lewat kontrol status manual', function () {
+    $eksemplar = Eksemplar::factory()->create();
+    $this->actingAs($this->admin);
+
+    Livewire::test('pages::admin.eksemplar.index')
+        ->call('openStatusModal', $eksemplar->id)
+        ->set('statusBaru', 'dipinjam')
+        ->call('saveStatus')
+        ->assertHasErrors(['statusBaru']);
+
+    expect($eksemplar->fresh()->status)->toBe('tersedia');
 });
 
 it('mengunci eksemplar yang sedang dipinjam dari ubah dan hapus', function () {
@@ -422,6 +475,8 @@ it('mengunci eksemplar yang sedang dipinjam dari ubah dan hapus', function () {
     Livewire::test('pages::admin.eksemplar.index')
         ->call('edit', $eksemplar->id)
         ->assertSet('showModal', false)
+        ->call('openStatusModal', $eksemplar->id)
+        ->assertSet('showStatusModal', false)
         ->call('delete', $eksemplar->id);
 
     expect(Eksemplar::find($eksemplar->id))->not->toBeNull()
