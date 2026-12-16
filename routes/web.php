@@ -26,6 +26,10 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->name('rak.index');
             Route::livewire('/pengguna', 'pages::admin.pengguna.index')
                 ->name('pengguna.index');
+            Route::livewire('/pengaturan', 'pages::admin.pengaturan.index')
+                ->name('pengaturan.index');
+            Route::livewire('/laporan', 'pages::admin.laporan.index')
+                ->name('laporan.index');
         });
 
     Route::prefix('petugas')
