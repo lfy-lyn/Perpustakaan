@@ -4,6 +4,7 @@ use App\Livewire\Concerns\AuthorizesPetugas;
 use App\Models\Detail_Peminjaman;
 use App\Models\Peminjaman;
 use App\Models\PengaturanPerpustakaan;
+use App\Services\CompensationService;
 use App\Services\FineCalculationService;
 use App\Services\ReturnService;
 use Livewire\Attributes\Layout;
@@ -98,7 +99,12 @@ new #[Layout('layouts.app')] #[Title('Pengembalian Buku')] class extends Compone
         $pesan = "Pengembalian {$hasil['jumlah_dikembalikan']} eksemplar berhasil diproses.";
         if ($hasil['total_denda'] > 0) {
             $nominal = number_format($hasil['total_denda'], 0, ',', '.');
-            $pesan .= " Denda keterlambatan tercatat: Rp{$nominal}.";
+            $pesan .= " Total tagihan tercatat: Rp{$nominal}.";
+
+            if ($hasil['total_keterlambatan'] > 0 && $hasil['total_kompensasi'] > 0) {
+                $pesan .= ' (Keterlambatan Rp' . number_format($hasil['total_keterlambatan'], 0, ',', '.')
+                    . ', kompensasi Rp' . number_format($hasil['total_kompensasi'], 0, ',', '.') . '.)';
+            }
         }
         if ($hasil['diblokir_sampai'] !== null && $hasil['hari_terlambat_maks'] > 0) {
             $pesan .= ' Anggota dikenakan sanksi blokir s.d. ' . now()->parse($hasil['diblokir_sampai'])->translatedFormat('d M Y') . '.';
@@ -113,7 +119,7 @@ new #[Layout('layouts.app')] #[Title('Pengembalian Buku')] class extends Compone
         session()->flash('success', $pesan);
     }
 
-    public function render(FineCalculationService $fineCalculation)
+    public function render(FineCalculationService $fineCalculation, CompensationService $compensation)
     {
         $pengaturan = PengaturanPerpustakaan::current();
 
@@ -143,15 +149,18 @@ new #[Layout('layouts.app')] #[Title('Pengembalian Buku')] class extends Compone
 
         $transaksiDipilih = $this->selectedPeminjamanId
             ? Peminjaman::query()
-                ->with(['anggota:id,no_anggota,nama,diblokir_sampai', 'user:id,nama', 'detailPeminjaman' => fn($query) => $query->with(['eksemplar.buku:id,judul,isbn', 'eksemplar.rak:id,kode_rak,nama_rak', 'denda'])->orderBy('id')])
+                ->with(['anggota:id,no_anggota,nama,diblokir_sampai', 'user:id,nama', 'detailPeminjaman' => fn($query) => $query->with(['eksemplar.buku:id,judul,isbn,harga_penggantian', 'eksemplar.rak:id,kode_rak,nama_rak', 'dendas'])->orderBy('id')])
                 ->find($this->selectedPeminjamanId)
             : null;
 
         $estimasiRingkasan = [
             'jumlah' => 0,
             'total_denda' => 0,
+            'total_keterlambatan' => 0,
+            'total_kompensasi' => 0,
             'hari_terlambat_maks' => 0,
             'hari_sanksi' => 0,
+            'kompensasi_error' => null,
         ];
 
         if ($transaksiDipilih) {
@@ -166,7 +175,26 @@ new #[Layout('layouts.app')] #[Title('Pengembalian Buku')] class extends Compone
 
                 if ($hari > 0) {
                     $estimasiRingkasan['hari_terlambat_maks'] = max($estimasiRingkasan['hari_terlambat_maks'], $hari);
-                    $estimasiRingkasan['total_denda'] += $fineCalculation->hitungNominalDenda($hari, $pengaturan);
+                    $nominalTerlambat = $fineCalculation->hitungNominalDenda($hari, $pengaturan);
+                    $estimasiRingkasan['total_keterlambatan'] += $nominalTerlambat;
+                    $estimasiRingkasan['total_denda'] += $nominalTerlambat;
+                }
+
+                $kondisi = $this->kondisiDetails[$detail->id] ?? ReturnService::KONDISI_BAIK;
+
+                try {
+                    $kompensasi = $compensation->hitung(
+                        $kondisi,
+                        $detail->eksemplar?->buku?->harga_penggantian,
+                        $pengaturan,
+                    );
+
+                    if ($kompensasi !== null) {
+                        $estimasiRingkasan['total_kompensasi'] += $kompensasi['jumlah_denda'];
+                        $estimasiRingkasan['total_denda'] += $kompensasi['jumlah_denda'];
+                    }
+                } catch (\DomainException $e) {
+                    $estimasiRingkasan['kompensasi_error'] = $e->getMessage();
                 }
             }
 
@@ -295,10 +323,13 @@ new #[Layout('layouts.app')] #[Title('Pengembalian Buku')] class extends Compone
                                             class="text-xs capitalize text-gray-500">{{ $detail->eksemplar?->status ?? '-' }}</span>
                                     @else
                                         <select wire:model.live="kondisiDetails.{{ $detail->id }}"
+                                            aria-label="Kondisi eksemplar {{ $detail->eksemplar?->kode_eksemplar ?? $detail->id }}"
                                             @disabled(empty($selectedDetails[$detail->id]))
                                             class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none disabled:bg-gray-100">
                                             <option value="baik">Baik (Tersedia)</option>
-                                            <option value="rusak">Rusak</option>
+                                            <option value="rusak_ringan">Rusak Ringan</option>
+                                            <option value="rusak_sedang">Rusak Sedang</option>
+                                            <option value="rusak_berat">Rusak Berat</option>
                                             <option value="hilang">Hilang</option>
                                         </select>
                                     @endif
@@ -309,27 +340,38 @@ new #[Layout('layouts.app')] #[Title('Pengembalian Buku')] class extends Compone
                 </table>
             </div>
 
-            <div
-                class="mt-4 flex flex-col gap-4 rounded-lg bg-gray-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div class="flex flex-wrap gap-4 text-xs text-gray-600">
-                    <span>Dipilih: <strong class="text-gray-800">{{ $estimasiRingkasan['jumlah'] }}
-                            eksemplar</strong></span>
-                    <span>Estimasi Denda: <strong
-                            class="text-gray-800">Rp{{ number_format($estimasiRingkasan['total_denda'], 0, ',', '.') }}</strong></span>
-                    @if ($estimasiRingkasan['hari_sanksi'] > 0)
-                        <span class="text-red-600">
-                            Sanksi Blokir: <strong>{{ $estimasiRingkasan['hari_sanksi'] }} hari</strong>
-                        </span>
-                    @endif
+            <div class="mt-4 rounded-lg bg-gray-50 p-4">
+                <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex flex-wrap gap-4 text-xs text-gray-600">
+                        <span>Dipilih: <strong class="text-gray-800">{{ $estimasiRingkasan['jumlah'] }}
+                                eksemplar</strong></span>
+                        <span>Denda Keterlambatan: <strong
+                                class="text-gray-800">Rp{{ number_format($estimasiRingkasan['total_keterlambatan'], 0, ',', '.') }}</strong></span>
+                        <span>Kompensasi: <strong
+                                class="text-gray-800">Rp{{ number_format($estimasiRingkasan['total_kompensasi'], 0, ',', '.') }}</strong></span>
+                        <span>Total Tagihan: <strong
+                                class="text-gray-800">Rp{{ number_format($estimasiRingkasan['total_denda'], 0, ',', '.') }}</strong></span>
+                        @if ($estimasiRingkasan['hari_sanksi'] > 0)
+                            <span class="text-red-600">
+                                Sanksi Blokir: <strong>{{ $estimasiRingkasan['hari_sanksi'] }} hari</strong>
+                            </span>
+                        @endif
+                    </div>
+
+                    <button type="button" wire:click="prosesPengembalian"
+                        wire:confirm="Konfirmasi pengembalian eksemplar terpilih?" wire:loading.attr="disabled"
+                        @disabled($estimasiRingkasan['jumlah'] === 0 || $estimasiRingkasan['kompensasi_error'] !== null)
+                        class="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
+                        <span wire:loading.remove wire:target="prosesPengembalian">Proses Pengembalian</span>
+                        <span wire:loading wire:target="prosesPengembalian">Memproses...</span>
+                    </button>
                 </div>
 
-                <button type="button" wire:click="prosesPengembalian"
-                    wire:confirm="Konfirmasi pengembalian eksemplar terpilih?" wire:loading.attr="disabled"
-                    @disabled($estimasiRingkasan['jumlah'] === 0)
-                    class="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
-                    <span wire:loading.remove wire:target="prosesPengembalian">Proses Pengembalian</span>
-                    <span wire:loading wire:target="prosesPengembalian">Memproses...</span>
-                </button>
+                @if ($estimasiRingkasan['kompensasi_error'])
+                    <p class="mt-3 rounded-lg bg-red-50 p-3 text-xs text-red-700" role="alert">
+                        {{ $estimasiRingkasan['kompensasi_error'] }}
+                    </p>
+                @endif
             </div>
         </div>
     @endif
@@ -341,7 +383,7 @@ new #[Layout('layouts.app')] #[Title('Pengembalian Buku')] class extends Compone
                 <p class="text-xs text-gray-500">Pilih transaksi untuk memproses pengembalian sebagian atau penuh.</p>
             </div>
 
-            <input type="text" placeholder="Cari TRX, anggota, kode eksemplar, atau judul..."
+            <input type="text" wire:model.live.debounce.300ms="search" aria-label="Cari TRX, anggota, kode eksemplar, atau judul..." placeholder="Cari TRX, anggota, kode eksemplar, atau judul..."
                 class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none sm:w-80">
         </div>
 

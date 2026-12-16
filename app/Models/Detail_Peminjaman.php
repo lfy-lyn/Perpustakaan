@@ -5,7 +5,7 @@ namespace App\Models;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -49,11 +49,11 @@ class Detail_Peminjaman extends Model
     }
 
     /**
-     * @return HasOne<Denda, $this>
+     * @return HasMany<Denda, $this>
      */
-    public function denda(): HasOne
+    public function dendas(): HasMany
     {
-        return $this->hasOne(Denda::class, 'detail_peminjaman_id');
+        return $this->hasMany(Denda::class, 'detail_peminjaman_id');
     }
 
     public function isDikembalikan(): bool

@@ -12,6 +12,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $durasi_peminjaman
  * @property int $denda_per_hari
  * @property int $hari_sanksi_per_hari_terlambat
+ * @property int|null $persentase_rusak_ringan
+ * @property int|null $persentase_rusak_sedang
+ * @property int|null $persentase_rusak_berat
  */
 class PengaturanPerpustakaan extends Model
 {
@@ -31,6 +34,9 @@ class PengaturanPerpustakaan extends Model
         'durasi_peminjaman',
         'denda_per_hari',
         'hari_sanksi_per_hari_terlambat',
+        'persentase_rusak_ringan',
+        'persentase_rusak_sedang',
+        'persentase_rusak_berat',
     ];
 
     /**
@@ -43,6 +49,9 @@ class PengaturanPerpustakaan extends Model
             'durasi_peminjaman' => 'integer',
             'denda_per_hari' => 'integer',
             'hari_sanksi_per_hari_terlambat' => 'integer',
+            'persentase_rusak_ringan' => 'integer',
+            'persentase_rusak_sedang' => 'integer',
+            'persentase_rusak_berat' => 'integer',
         ];
     }
 
@@ -53,6 +62,9 @@ class PengaturanPerpustakaan extends Model
             'durasi_peminjaman' => self::DEFAULT_DURASI_PEMINJAMAN,
             'denda_per_hari' => self::DEFAULT_DENDA_PER_HARI,
             'hari_sanksi_per_hari_terlambat' => self::DEFAULT_HARI_SANKSI_PER_HARI_TERLAMBAT,
+            'persentase_rusak_ringan' => null,
+            'persentase_rusak_sedang' => null,
+            'persentase_rusak_berat' => null,
         ]);
     }
 }

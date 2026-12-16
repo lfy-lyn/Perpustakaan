@@ -15,7 +15,17 @@ class Buku extends Model
     /** @use HasFactory<BukuFactory> */
     use HasFactory, SoftDeletes;
 
-    protected $fillable = ['isbn', 'judul', 'pengarang', 'tahun_terbit', 'jumlah_halaman', 'penerbit_id', 'kategori_id'];
+    protected $fillable = ['isbn', 'judul', 'pengarang', 'tahun_terbit', 'jumlah_halaman', 'penerbit_id', 'kategori_id', 'harga_penggantian'];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'harga_penggantian' => 'decimal:2',
+        ];
+    }
 
     protected static function booted(): void
     {

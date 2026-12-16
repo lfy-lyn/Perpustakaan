@@ -134,7 +134,7 @@ new #[Layout('layouts.app')] #[Title('Denda & Sanksi')] class extends Component
 <div class="space-y-6">
     <x-page-header
         title="Denda & Sanksi"
-        description="Kelola tagihan denda keterlambatan, proses pembayaran, dan pantau status sanksi pemblokiran anggota."
+        description="Kelola tagihan denda keterlambatan dan kompensasi kerusakan/kehilangan, proses pembayaran, serta pantau status sanksi pemblokiran anggota."
         :breadcrumbs="[
             ['label' => 'Dashboard', 'url' => route('petugas.dashboard')],
             ['label' => 'Denda & Sanksi'],
@@ -169,10 +169,10 @@ new #[Layout('layouts.app')] #[Title('Denda & Sanksi')] class extends Component
     <div class="rounded-xl border border-gray-200 bg-white shadow-sm">
         <div class="flex flex-col gap-3 border-b border-gray-100 p-4 sm:flex-row">
             <input type="text" wire:model.live.debounce.300ms="search"
-                placeholder="Cari anggota, kode eksemplar, buku, atau TRX..."
+                aria-label="Cari anggota, kode eksemplar, buku, atau TRX..." placeholder="Cari anggota, kode eksemplar, buku, atau TRX..."
                 class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none sm:w-80">
 
-            <select wire:model.live="statusFilter"
+            <select wire:model.live="statusFilter" aria-label="Filter status pembayaran"
                 class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none sm:w-52">
                 <option value="">Semua status pembayaran</option>
                 <option value="belum_bayar">Belum Dibayar</option>
@@ -207,7 +207,14 @@ new #[Layout('layouts.app')] #[Title('Denda & Sanksi')] class extends Component
                                     {{ $peminjaman?->nomorTransaksi() ?? '-' }}
                                 </p>
                                 <p class="text-xs text-gray-500">
-                                    Telat {{ $hariTelat }} hari
+                                    @if ($denda->jenis === Denda::JENIS_KETERLAMBATAN)
+                                        Telat {{ $hariTelat }} hari
+                                    @else
+                                        {{ $denda->labelJenis() }}
+                                        @if ($denda->tingkat_kerusakan)
+                                            &middot; {{ ucfirst($denda->tingkat_kerusakan) }}
+                                        @endif
+                                    @endif
                                 </p>
                             </td>
 
@@ -226,8 +233,11 @@ new #[Layout('layouts.app')] #[Title('Denda & Sanksi')] class extends Component
                                 <p class="text-xs font-mono text-gray-500">{{ $detailPinjam?->eksemplar?->kode_eksemplar ?? '-' }}</p>
                             </td>
 
-                            <td class="px-6 py-4 font-semibold text-gray-800">
-                                Rp{{ number_format((float) $denda->jumlah_denda, 0, ',', '.') }}
+                            <td class="px-6 py-4">
+                                <p class="text-xs text-gray-500">{{ $denda->labelJenis() }}</p>
+                                <p class="font-semibold text-gray-800">
+                                    Rp{{ number_format((float) $denda->jumlah_denda, 0, ',', '.') }}
+                                </p>
                             </td>
 
                             <td class="px-6 py-4">
@@ -263,7 +273,7 @@ new #[Layout('layouts.app')] #[Title('Denda & Sanksi')] class extends Component
                         <tr>
                             <td colspan="6" class="px-6 py-12 text-center">
                                 <p class="text-sm font-medium text-gray-700">Tidak ada data denda ditemukan.</p>
-                                <p class="mt-1 text-xs text-gray-500">Denda tercatat otomatis saat pengembalian terlambat.</p>
+                                <p class="mt-1 text-xs text-gray-500">Tagihan tercatat otomatis saat pengembalian terlambat, rusak, atau hilang.</p>
                             </td>
                         </tr>
                     @endforelse
@@ -285,11 +295,12 @@ new #[Layout('layouts.app')] #[Title('Denda & Sanksi')] class extends Component
             $hariTelat = $detailPinjam?->hariTerlambat($detailPinjam->tanggal_dikembalikan) ?? 0;
         @endphp
         <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:items-center"
+            role="dialog" aria-modal="true" aria-labelledby="modal-detail-denda-title"
             wire:click.self="closeDetail" x-data x-on:keydown.escape.window="$wire.closeDetail()">
             <div class="my-auto w-full max-w-2xl rounded-xl bg-white p-6 shadow-xl">
                 <div class="mb-5 flex items-center justify-between border-b border-gray-100 pb-4">
                     <div>
-                        <h2 class="text-lg font-bold text-gray-800">Detail Denda & Sanksi</h2>
+                        <h2 id="modal-detail-denda-title" class="text-lg font-bold text-gray-800">Detail Denda &amp; Sanksi</h2>
                         <p class="text-xs font-mono text-gray-500">{{ $peminjaman?->nomorTransaksi() ?? '-' }}</p>
                     </div>
                     <button type="button" wire:click="closeDetail" class="text-xl text-gray-400 hover:text-gray-700"
@@ -330,11 +341,33 @@ new #[Layout('layouts.app')] #[Title('Denda & Sanksi')] class extends Component
                         <dd class="text-gray-800">{{ $detailPinjam?->tanggal_dikembalikan?->translatedFormat('d M Y H:i') ?? '-' }}</dd>
                     </div>
                     <div>
-                        <dt class="text-xs text-gray-500">Keterlambatan</dt>
-                        <dd class="font-medium text-red-600">{{ $hariTelat }} hari</dd>
+                        <dt class="text-xs text-gray-500">Jenis Tagihan</dt>
+                        <dd class="font-medium text-gray-800">
+                            {{ $detail->labelJenis() }}
+                            @if ($detail->tingkat_kerusakan)
+                                ({{ ucfirst($detail->tingkat_kerusakan) }})
+                            @endif
+                        </dd>
                     </div>
+                    @if ($detail->jenis === Denda::JENIS_KETERLAMBATAN)
+                        <div>
+                            <dt class="text-xs text-gray-500">Keterlambatan</dt>
+                            <dd class="font-medium text-red-600">{{ $hariTelat }} hari</dd>
+                        </div>
+                    @else
+                        <div>
+                            <dt class="text-xs text-gray-500">Nilai Dasar Penggantian</dt>
+                            <dd class="text-gray-800">
+                                Rp{{ number_format((float) $detail->nilai_dasar, 0, ',', '.') }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-gray-500">Persentase Kompensasi</dt>
+                            <dd class="text-gray-800">{{ number_format((float) $detail->persentase, 0, ',', '.') }}%</dd>
+                        </div>
+                    @endif
                     <div>
-                        <dt class="text-xs text-gray-500">Nominal Denda</dt>
+                        <dt class="text-xs text-gray-500">Nominal Tagihan</dt>
                         <dd class="text-base font-bold text-gray-800">Rp{{ number_format((float) $detail->jumlah_denda, 0, ',', '.') }}</dd>
                     </div>
                     <div>

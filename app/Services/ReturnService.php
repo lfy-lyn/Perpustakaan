@@ -16,26 +16,37 @@ class ReturnService
 {
     public const KONDISI_BAIK = 'baik';
 
-    public const KONDISI_RUSAK = 'rusak';
+    public const KONDISI_RUSAK_RINGAN = 'rusak_ringan';
+
+    public const KONDISI_RUSAK_SEDANG = 'rusak_sedang';
+
+    public const KONDISI_RUSAK_BERAT = 'rusak_berat';
 
     public const KONDISI_HILANG = 'hilang';
 
     /** @var array<string, string> */
     public const MAP_KONDISI_KE_STATUS = [
         self::KONDISI_BAIK => Eksemplar::STATUS_TERSEDIA,
-        self::KONDISI_RUSAK => Eksemplar::STATUS_RUSAK,
+        self::KONDISI_RUSAK_RINGAN => Eksemplar::STATUS_RUSAK,
+        self::KONDISI_RUSAK_SEDANG => Eksemplar::STATUS_RUSAK,
+        self::KONDISI_RUSAK_BERAT => Eksemplar::STATUS_RUSAK,
         self::KONDISI_HILANG => Eksemplar::STATUS_HILANG,
     ];
 
-    public function __construct(private readonly FineCalculationService $fineCalculation) {}
+    public function __construct(
+        private readonly FineCalculationService $fineCalculation,
+        private readonly CompensationService $compensation,
+    ) {}
 
     /**
      * Memproses pengembalian sebagian atau seluruh eksemplar pada satu transaksi peminjaman.
      *
-     * @param  array<int, string>  $itemsKondisi  Map [detail_peminjaman_id => 'baik'|'rusak'|'hilang']
+     * @param  array<int, string>  $itemsKondisi  Map [detail_peminjaman_id => 'baik'|'rusak_ringan'|'rusak_sedang'|'rusak_berat'|'hilang']
      * @return array{
      *     jumlah_dikembalikan: int,
      *     total_denda: int,
+     *     total_keterlambatan: int,
+     *     total_kompensasi: int,
      *     hari_terlambat_maks: int,
      *     diblokir_sampai: string|null,
      *     peminjaman_selesai: bool
@@ -96,6 +107,7 @@ class ReturnService
 
             $eksemplarIds = $details->pluck('eksemplar_id')->unique()->sort()->values()->all();
             $eksemplars = Eksemplar::withTrashed()
+                ->with('buku:id,harga_penggantian')
                 ->whereIn('id', $eksemplarIds)
                 ->orderBy('id')
                 ->lockForUpdate()
@@ -106,18 +118,26 @@ class ReturnService
             $tanggalKembali = now();
 
             $totalDenda = 0;
+            $totalKeterlambatan = 0;
+            $totalKompensasi = 0;
             $hariTerlambatMaks = 0;
             $diblokirSampai = $anggota->diblokir_sampai?->startOfDay();
 
             foreach ($details as $detail) {
                 $kondisi = $detailKondisiMap[$detail->id];
                 $statusBaru = self::MAP_KONDISI_KE_STATUS[$kondisi];
+                $eksemplar = $eksemplars->get($detail->eksemplar_id);
+
+                $kompensasi = $this->compensation->hitung(
+                    $kondisi,
+                    $eksemplar?->buku?->harga_penggantian,
+                    $pengaturan,
+                );
 
                 $detail->update([
                     'tanggal_dikembalikan' => $tanggalKembali,
                 ]);
 
-                $eksemplar = $eksemplars->get($detail->eksemplar_id);
                 if ($eksemplar) {
                     $eksemplar->update([
                         'status' => $statusBaru,
@@ -133,18 +153,20 @@ class ReturnService
 
                     $nominalDenda = $this->fineCalculation->hitungNominalDenda($hariTerlambat, $pengaturan);
                     if ($nominalDenda > 0) {
-                        if ($detail->denda()->exists()) {
+                        if ($detail->dendas()->where('jenis', Denda::JENIS_KETERLAMBATAN)->exists()) {
                             throw new DomainException('Denda untuk detail peminjaman ini sudah tercatat.');
                         }
 
                         Denda::create([
                             'detail_peminjaman_id' => $detail->id,
                             'user_id' => $petugas->id,
+                            'jenis' => Denda::JENIS_KETERLAMBATAN,
                             'jumlah_denda' => $nominalDenda,
                             'tanggal_dibayar' => null,
                         ]);
 
                         $totalDenda += $nominalDenda;
+                        $totalKeterlambatan += $nominalDenda;
                     }
 
                     $hariSanksi = $this->fineCalculation->hitungHariSanksi($hariTerlambat, $pengaturan);
@@ -153,6 +175,26 @@ class ReturnService
                         $tanggalKembali,
                         $diblokirSampai,
                     );
+                }
+
+                if ($kompensasi !== null) {
+                    if ($detail->dendas()->where('jenis', $kompensasi['jenis'])->exists()) {
+                        throw new DomainException('Kompensasi untuk detail peminjaman ini sudah tercatat.');
+                    }
+
+                    Denda::create([
+                        'detail_peminjaman_id' => $detail->id,
+                        'user_id' => $petugas->id,
+                        'jenis' => $kompensasi['jenis'],
+                        'tingkat_kerusakan' => $kompensasi['tingkat_kerusakan'],
+                        'persentase' => $kompensasi['persentase'],
+                        'nilai_dasar' => $kompensasi['nilai_dasar'],
+                        'jumlah_denda' => $kompensasi['jumlah_denda'],
+                        'tanggal_dibayar' => null,
+                    ]);
+
+                    $totalDenda += $kompensasi['jumlah_denda'];
+                    $totalKompensasi += $kompensasi['jumlah_denda'];
                 }
             }
 
@@ -170,6 +212,8 @@ class ReturnService
             return [
                 'jumlah_dikembalikan' => $details->count(),
                 'total_denda' => $totalDenda,
+                'total_keterlambatan' => $totalKeterlambatan,
+                'total_kompensasi' => $totalKompensasi,
                 'hari_terlambat_maks' => $hariTerlambatMaks,
                 'diblokir_sampai' => $anggota->fresh()?->diblokir_sampai?->toDateString(),
                 'peminjaman_selesai' => $selesai,
