@@ -41,6 +41,8 @@ new #[Layout('layouts.app')] #[Title('Buku')] class extends Component {
 
     public string $penerbit_id = '';
 
+    public string $harga_penggantian = '';
+
     public function updatedSearch(): void
     {
         $this->resetPage();
@@ -79,6 +81,7 @@ new #[Layout('layouts.app')] #[Title('Buku')] class extends Component {
         $this->jumlah_halaman = (string) $buku->jumlah_halaman;
         $this->kategori_id = (string) $buku->kategori_id;
         $this->penerbit_id = (string) $buku->penerbit_id;
+        $this->harga_penggantian = $buku->harga_penggantian !== null ? (string) $buku->harga_penggantian : '';
         $this->showModal = true;
     }
 
@@ -95,6 +98,7 @@ new #[Layout('layouts.app')] #[Title('Buku')] class extends Component {
                 'jumlah_halaman' => ['required', 'integer', 'min:1', 'max:100000'],
                 'kategori_id' => ['required', Rule::exists('kategoris', 'id')],
                 'penerbit_id' => ['required', Rule::exists('penerbits', 'id')],
+                'harga_penggantian' => ['nullable', 'numeric', 'min:0'],
             ],
             [
                 'isbn.required' => 'ISBN wajib diisi.',
@@ -117,8 +121,14 @@ new #[Layout('layouts.app')] #[Title('Buku')] class extends Component {
                 'kategori_id.exists' => 'Kategori tidak ditemukan.',
                 'penerbit_id.required' => 'Penerbit wajib dipilih.',
                 'penerbit_id.exists' => 'Penerbit tidak ditemukan.',
+                'harga_penggantian.numeric' => 'Harga penggantian harus berupa angka.',
+                'harga_penggantian.min' => 'Harga penggantian tidak boleh negatif.',
             ],
         );
+
+        $validated['harga_penggantian'] = $validated['harga_penggantian'] === ''
+            ? null
+            : $validated['harga_penggantian'];
 
         $pesan = $this->bukuId ? 'Buku berhasil diperbarui.' : 'Buku berhasil ditambahkan.';
 
@@ -186,6 +196,7 @@ new #[Layout('layouts.app')] #[Title('Buku')] class extends Component {
         $this->jumlah_halaman = '';
         $this->kategori_id = '';
         $this->penerbit_id = '';
+        $this->harga_penggantian = '';
     }
 
     public function render()
@@ -222,25 +233,23 @@ new #[Layout('layouts.app')] #[Title('Buku')] class extends Component {
 
 <div class="space-y-6">
 
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-            <h1 class="text-2xl font-bold text-gray-800">Buku</h1>
-            <p class="text-sm text-gray-500 mt-1">
-                Kelola data judul buku. Ketersediaan dihitung dari eksemplar berstatus tersedia.
-            </p>
-        </div>
-
-        <button wire:click="create" class="px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
-            + Tambah Buku
-        </button>
-    </div>
+    <x-page-header title="Buku"
+        description="Kelola data judul buku. Ketersediaan dihitung dari eksemplar berstatus tersedia."
+        :breadcrumbs="[['label' => 'Dashboard', 'url' => route('admin.dashboard')], ['label' => 'Buku']]">
+        <x-slot:actions>
+            <button wire:click="create"
+                class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700">
+                + Tambah Buku
+            </button>
+        </x-slot:actions>
+    </x-page-header>
 
     <x-flash />
 
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm">
 
         <div class="p-4 border-b border-gray-100 flex flex-col gap-3 lg:flex-row">
-            <input type="text" wire:model.live.debounce.300ms="search" placeholder="Cari judul, ISBN, atau pengarang..."
+            <input type="text" wire:model.live.debounce.300ms="search" aria-label="Cari judul, ISBN, atau pengarang..." placeholder="Cari judul, ISBN, atau pengarang..."
                 class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none lg:w-80">
 
             <livewire:searchable-combobox
@@ -330,8 +339,8 @@ new #[Layout('layouts.app')] #[Title('Buku')] class extends Component {
 
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">ISBN</label>
-                        <input type="text" wire:model="isbn" placeholder="9786020000000"
+                        <label for="form-isbn" class="block text-sm font-medium text-gray-700 mb-1">ISBN</label>
+                        <input id="form-isbn" type="text" wire:model="isbn" placeholder="9786020000000"
                             class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none">
                         @error('isbn')
                             <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
@@ -339,8 +348,8 @@ new #[Layout('layouts.app')] #[Title('Buku')] class extends Component {
                     </div>
 
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Judul</label>
-                        <input type="text" wire:model="judul"
+                        <label for="form-judul" class="block text-sm font-medium text-gray-700 mb-1">Judul</label>
+                        <input id="form-judul" type="text" wire:model="judul"
                             class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none">
                         @error('judul')
                             <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
@@ -348,8 +357,8 @@ new #[Layout('layouts.app')] #[Title('Buku')] class extends Component {
                     </div>
 
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Pengarang</label>
-                        <input type="text" wire:model="pengarang"
+                        <label for="form-pengarang" class="block text-sm font-medium text-gray-700 mb-1">Pengarang</label>
+                        <input id="form-pengarang" type="text" wire:model="pengarang"
                             class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none">
                         @error('pengarang')
                             <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
@@ -357,8 +366,8 @@ new #[Layout('layouts.app')] #[Title('Buku')] class extends Component {
                     </div>
 
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Tahun Terbit</label>
-                        <input type="number" wire:model="tahun_terbit" inputmode="numeric"
+                        <label for="form-tahun" class="block text-sm font-medium text-gray-700 mb-1">Tahun Terbit</label>
+                        <input id="form-tahun" type="number" wire:model="tahun_terbit" inputmode="numeric"
                             class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none">
                         @error('tahun_terbit')
                             <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
@@ -366,10 +375,21 @@ new #[Layout('layouts.app')] #[Title('Buku')] class extends Component {
                     </div>
 
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Jumlah Halaman</label>
-                        <input type="number" wire:model="jumlah_halaman" inputmode="numeric"
+                        <label for="form-halaman" class="block text-sm font-medium text-gray-700 mb-1">Jumlah Halaman</label>
+                        <input id="form-halaman" type="number" wire:model="jumlah_halaman" inputmode="numeric"
                             class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none">
                         @error('jumlah_halaman')
+                            <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div>
+                        <label for="form-harga" class="block text-sm font-medium text-gray-700 mb-1">Harga Penggantian</label>
+                        <input id="form-harga" type="number" wire:model="harga_penggantian" inputmode="decimal" min="0" step="0.01"
+                            placeholder="Contoh: 150000"
+                            class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none">
+                        <p class="mt-1 text-xs text-gray-500">Nilai penggantian default untuk kerusakan atau kehilangan.</p>
+                        @error('harga_penggantian')
                             <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
                         @enderror
                     </div>
@@ -422,10 +442,11 @@ new #[Layout('layouts.app')] #[Title('Buku')] class extends Component {
     {{-- Modal Detail --}}
     @if ($detail)
         <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:items-center"
+            role="dialog" aria-modal="true" aria-labelledby="modal-detail-buku-title"
             wire:click.self="closeDetail" x-data x-on:keydown.escape.window="$wire.closeDetail()">
             <div class="my-auto w-full max-w-2xl rounded-xl bg-white p-6 shadow-xl">
                 <div class="mb-5 flex items-center justify-between">
-                    <h2 class="text-lg font-bold text-gray-800">Detail Buku</h2>
+                    <h2 id="modal-detail-buku-title" class="text-lg font-bold text-gray-800">Detail Buku</h2>
                     <button type="button" wire:click="closeDetail" class="text-xl text-gray-400 hover:text-gray-700"
                         aria-label="Tutup">&times;</button>
                 </div>
@@ -436,6 +457,7 @@ new #[Layout('layouts.app')] #[Title('Buku')] class extends Component {
                     <div><dt class="text-gray-500">ISBN</dt><dd class="text-gray-800">{{ $detail->isbn }}</dd></div>
                     <div><dt class="text-gray-500">Tahun Terbit</dt><dd class="text-gray-800">{{ $detail->tahun_terbit }}</dd></div>
                     <div><dt class="text-gray-500">Jumlah Halaman</dt><dd class="text-gray-800">{{ $detail->jumlah_halaman }}</dd></div>
+                    <div><dt class="text-gray-500">Harga Penggantian</dt><dd class="text-gray-800">{{ $detail->harga_penggantian !== null ? 'Rp' . number_format((float) $detail->harga_penggantian, 0, ',', '.') : '-' }}</dd></div>
                     <div><dt class="text-gray-500">Kategori</dt><dd class="text-gray-800">{{ $detail->kategori?->nama ?? '-' }}</dd></div>
                     <div class="sm:col-span-2"><dt class="text-gray-500">Penerbit</dt><dd class="text-gray-800">{{ $detail->penerbit?->nama ?? '-' }}</dd></div>
                 </dl>
