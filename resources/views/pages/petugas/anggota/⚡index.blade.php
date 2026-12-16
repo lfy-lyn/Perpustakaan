@@ -223,7 +223,7 @@ new #[Layout('layouts.app')] #[Title('Data Anggota')] class extends Component {
         $detail = $this->detailId
             ? Anggota::query()
                 ->with([
-                    'peminjaman' => fn($query) => $query->with(['user:id,nama', 'detailPeminjaman.eksemplar.buku:id,judul', 'detailPeminjaman.denda'])->latest('tanggal_pinjam'),
+                    'peminjaman' => fn($query) => $query->with(['user:id,nama', 'detailPeminjaman.eksemplar.buku:id,judul', 'detailPeminjaman.dendas'])->latest('tanggal_pinjam'),
                 ])
                 ->find($this->detailId)
             : null;
@@ -254,10 +254,10 @@ new #[Layout('layouts.app')] #[Title('Data Anggota')] class extends Component {
         <div class="flex flex-col gap-3 border-b border-gray-100 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex flex-1 flex-col gap-3 sm:flex-row">
                 <input type="text" wire:model.live.debounce.300ms="search"
-                    placeholder="Cari no. anggota, nama, atau telepon..."
+                    aria-label="Cari no. anggota, nama, atau telepon..." placeholder="Cari no. anggota, nama, atau telepon..."
                     class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none sm:w-80">
 
-                <select wire:model.live="statusFilter"
+                <select wire:model.live="statusFilter" aria-label="Filter status anggota"
                     class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none sm:w-48">
                     <option value="">Semua status</option>
                     <option value="aktif">Aktif</option>
@@ -462,11 +462,12 @@ new #[Layout('layouts.app')] #[Title('Data Anggota')] class extends Component {
     {{-- Modal Detail & Riwayat Peminjaman --}}
     @if ($detail)
         <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:items-center"
+            role="dialog" aria-modal="true" aria-labelledby="modal-detail-anggota-title"
             wire:click.self="closeDetail" x-data x-on:keydown.escape.window="$wire.closeDetail()">
             <div class="my-auto w-full max-w-3xl rounded-xl bg-white p-6 shadow-xl">
                 <div class="mb-5 flex items-center justify-between border-b border-gray-100 pb-4">
                     <div>
-                        <h2 class="text-lg font-bold text-gray-800">Detail Anggota</h2>
+                        <h2 id="modal-detail-anggota-title" class="text-lg font-bold text-gray-800">Detail Anggota</h2>
                         <p class="text-xs font-mono text-gray-500">{{ $detail->no_anggota }}</p>
                     </div>
                     <button type="button" wire:click="closeDetail" class="text-xl text-gray-400 hover:text-gray-700"
@@ -531,7 +532,7 @@ new #[Layout('layouts.app')] #[Title('Data Anggota')] class extends Component {
                                 @forelse ($detail->peminjaman as $pinjam)
                                     @php
                                         $totalDenda = $pinjam->detailPeminjaman->sum(
-                                            fn($d) => (int) ($d->denda?->jumlah_denda ?? 0),
+                                            fn($d) => (int) $d->dendas->sum('jumlah_denda'),
                                         );
                                         $belumKembali = $pinjam->detailPeminjaman
                                             ->whereNull('tanggal_dikembalikan')

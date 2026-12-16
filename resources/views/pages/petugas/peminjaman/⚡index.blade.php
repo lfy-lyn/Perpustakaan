@@ -284,7 +284,7 @@ new #[Layout('layouts.app')] #[Title('Peminjaman Buku')] class extends Component
                     </div>
                 @else
                     <input type="text" wire:model.live.debounce.300ms="searchAnggota"
-                        placeholder="Ketik no. anggota atau nama..."
+                        aria-label="Ketik no. anggota atau nama..." placeholder="Ketik no. anggota atau nama..."
                         class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none">
 
                     <div class="mt-3 divide-y divide-gray-100 rounded-lg border border-gray-100" wire:loading.class="opacity-60" wire:target="searchAnggota">
@@ -383,7 +383,7 @@ new #[Layout('layouts.app')] #[Title('Peminjaman Buku')] class extends Component
                     </div>
 
                     <input type="text" wire:model.live.debounce.300ms="searchEksemplar"
-                        placeholder="Cari kode eksemplar, judul, ISBN..."
+                        aria-label="Cari kode eksemplar, judul, ISBN..." placeholder="Cari kode eksemplar, judul, ISBN..."
                         class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none sm:w-72">
                 </div>
 

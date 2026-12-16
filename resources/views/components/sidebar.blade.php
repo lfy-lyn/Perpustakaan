@@ -28,16 +28,23 @@
         ];
 @endphp
 
-<aside class="flex w-64 shrink-0 flex-col border-r border-gray-200 bg-white">
-    <div class="border-b border-gray-100 px-6 py-5">
-        <p class="text-lg font-bold text-gray-800">Perpustakaan</p>
-        <p class="mt-0.5 text-xs uppercase tracking-wide text-gray-500">{{ $user->role }}</p>
+<aside class="flex h-full min-h-screen w-64 shrink-0 flex-col border-r border-gray-200 bg-white print:hidden">
+    <div class="flex items-start justify-between border-b border-gray-100 px-6 py-5">
+        <div>
+            <p class="text-lg font-bold text-gray-800">Perpustakaan</p>
+            <p class="mt-0.5 text-xs uppercase tracking-wide text-gray-500">{{ $user->role }}</p>
+        </div>
+
+        <button type="button" x-on:click="$dispatch('close-sidebar')" aria-label="Tutup menu navigasi"
+            class="rounded-lg p-1.5 text-xl text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/40 lg:hidden">
+            &times;
+        </button>
     </div>
 
     <nav class="flex-1 space-y-1 overflow-y-auto p-4">
         @foreach ($menus as $menu)
             @if (isset($menu['children']))
-                <p class="px-4 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                <p class="px-4 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
                     {{ $menu['label'] }}
                 </p>
 
@@ -50,6 +57,8 @@
                         <a
                             href="{{ route($child['route']) }}"
                             wire:navigate
+                            x-on:click="$dispatch('close-sidebar')"
+                            @if ($aktif) aria-current="page" @endif
                             @class([
                                 'block rounded-lg py-2 pl-7 pr-4 text-sm font-medium transition',
                                 'bg-blue-600 text-white' => $aktif,
@@ -70,6 +79,8 @@
                     <a
                         href="{{ route($tersedia) }}"
                         wire:navigate
+                        x-on:click="$dispatch('close-sidebar')"
+                        @if ($aktif) aria-current="page" @endif
                         @class([
                             'block rounded-lg px-4 py-2.5 text-sm font-medium transition',
                             'bg-blue-600 text-white' => $aktif,

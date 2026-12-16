@@ -19,8 +19,13 @@ new #[Layout('layouts.app')] #[Title('Eksemplar')] class extends Component {
 
     public bool $showModal = false;
 
+    public bool $showStatusModal = false;
+
     #[Locked]
     public ?int $eksemplarId = null;
+
+    #[Locked]
+    public ?int $statusEksemplarId = null;
 
     public string $buku_id = '';
 
@@ -29,6 +34,8 @@ new #[Layout('layouts.app')] #[Title('Eksemplar')] class extends Component {
     public string $kode_eksemplar = '';
 
     public string $status = Eksemplar::STATUS_TERSEDIA;
+
+    public string $statusBaru = Eksemplar::STATUS_TERSEDIA;
 
     public string $kodeDisarankan = '';
 
@@ -79,7 +86,6 @@ new #[Layout('layouts.app')] #[Title('Eksemplar')] class extends Component {
         $this->buku_id = (string) $eksemplar->buku_id;
         $this->rak_id = (string) $eksemplar->rak_id;
         $this->kode_eksemplar = $eksemplar->kode_eksemplar;
-        $this->status = $eksemplar->status;
         $this->showModal = true;
     }
 
@@ -99,11 +105,11 @@ new #[Layout('layouts.app')] #[Title('Eksemplar')] class extends Component {
         $rules = [
             'rak_id' => ['required', Rule::exists('raks', 'id')],
             'kode_eksemplar' => ['required', 'string', 'max:50', Rule::unique('eksemplars', 'kode_eksemplar')->ignore($eksemplar?->id)],
-            'status' => ['required', Rule::in(Eksemplar::STATUS_MANUAL)],
         ];
 
         if (! $eksemplar) {
             $rules['buku_id'] = ['required', Rule::exists('bukus', 'id')->whereNull('deleted_at')];
+            $rules['status'] = ['required', Rule::in(Eksemplar::STATUS_MANUAL)];
         }
 
         $validated = $this->validate($rules, [
@@ -129,6 +135,62 @@ new #[Layout('layouts.app')] #[Title('Eksemplar')] class extends Component {
         $this->closeModal();
 
         session()->flash('success', $pesan);
+    }
+
+    public function openStatusModal(int $id): void
+    {
+        $this->authorizeAdmin();
+
+        $eksemplar = Eksemplar::findOrFail($id);
+
+        if ($eksemplar->isSedangDipinjam()) {
+            session()->flash('error', 'Status eksemplar yang sedang dipinjam hanya dapat diubah lewat transaksi.');
+
+            return;
+        }
+
+        $this->resetValidation();
+        $this->statusEksemplarId = $eksemplar->id;
+        $this->statusBaru = $eksemplar->status;
+        $this->showStatusModal = true;
+    }
+
+    public function saveStatus(): void
+    {
+        $this->authorizeAdmin();
+
+        if ($this->statusEksemplarId === null) {
+            throw new \LogicException('Eksemplar status target has not been selected.');
+        }
+
+        $eksemplar = Eksemplar::findOrFail($this->statusEksemplarId);
+
+        if ($eksemplar->isSedangDipinjam()) {
+            $this->closeStatusModal();
+            session()->flash('error', 'Status eksemplar yang sedang dipinjam hanya dapat diubah lewat transaksi.');
+
+            return;
+        }
+
+        $validated = $this->validate([
+            'statusBaru' => ['required', Rule::in(Eksemplar::STATUS_MANUAL)],
+        ], [
+            'statusBaru.required' => 'Status wajib dipilih.',
+            'statusBaru.in' => 'Status tidak valid.',
+        ]);
+
+        $eksemplar->update(['status' => $validated['statusBaru']]);
+
+        $this->closeStatusModal();
+        session()->flash('success', 'Status eksemplar berhasil diperbarui.');
+    }
+
+    public function closeStatusModal(): void
+    {
+        $this->showStatusModal = false;
+        $this->statusEksemplarId = null;
+        $this->statusBaru = Eksemplar::STATUS_TERSEDIA;
+        $this->resetValidation();
     }
 
     public function delete(int $id): void
@@ -214,28 +276,26 @@ new #[Layout('layouts.app')] #[Title('Eksemplar')] class extends Component {
 
 <div class="space-y-6">
 
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-            <h1 class="text-2xl font-bold text-gray-800">Eksemplar</h1>
-            <p class="text-sm text-gray-500 mt-1">
-                Setiap eksemplar adalah satu unit fisik buku. Status "dipinjam" hanya berubah lewat transaksi.
-            </p>
-        </div>
-
-        <button wire:click="create" class="px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
-            + Tambah Eksemplar
-        </button>
-    </div>
+    <x-page-header title="Eksemplar"
+        description="Setiap eksemplar adalah satu unit fisik buku. Status dipinjam hanya berubah lewat transaksi."
+        :breadcrumbs="[['label' => 'Dashboard', 'url' => route('admin.dashboard')], ['label' => 'Eksemplar']]">
+        <x-slot:actions>
+            <button wire:click="create"
+                class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700">
+                + Tambah Eksemplar
+            </button>
+        </x-slot:actions>
+    </x-page-header>
 
     <x-flash />
 
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm">
 
         <div class="p-4 border-b border-gray-100 flex flex-col gap-3 lg:flex-row">
-            <input type="text" wire:model.live.debounce.300ms="search" placeholder="Cari kode, judul, atau ISBN..."
+            <input type="text" wire:model.live.debounce.300ms="search" aria-label="Cari kode, judul, atau ISBN..." placeholder="Cari kode, judul, atau ISBN..."
                 class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none lg:w-80">
 
-            <select wire:model.live="statusFilter"
+            <select wire:model.live="statusFilter" aria-label="Filter status eksemplar"
                 class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none lg:w-44">
                 <option value="">Semua status</option>
                 <option value="tersedia">Tersedia</option>
@@ -280,12 +340,20 @@ new #[Layout('layouts.app')] #[Title('Eksemplar')] class extends Component {
                                 <span class="rounded-full px-2.5 py-1 text-xs font-medium capitalize {{ $badge }}">
                                     {{ $eksemplar->status }}
                                 </span>
+                                @if ($eksemplar->status === Eksemplar::STATUS_DIPINJAM)
+                                    <span class="mt-1 block text-xs text-gray-400">Diatur lewat transaksi</span>
+                                @endif
                             </td>
                             <td class="px-6 py-4 text-center">
                                 @if ($eksemplar->status === 'dipinjam')
                                     <span class="text-xs text-gray-400">Terkunci</span>
                                 @else
                                     <x-action-menu>
+                                        <button type="button" wire:click="openStatusModal({{ $eksemplar->id }})"
+                                            class="block w-full rounded-md px-3 py-2 text-left text-sm text-gray-700 transition hover:bg-gray-50">
+                                            Ubah status
+                                        </button>
+
                                         <button type="button" wire:click="edit({{ $eksemplar->id }})"
                                             class="block w-full rounded-md px-3 py-2 text-left text-sm text-gray-700 transition hover:bg-gray-50">
                                             Edit
@@ -352,25 +420,27 @@ new #[Layout('layouts.app')] #[Title('Eksemplar')] class extends Component {
 
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Kode Eksemplar</label>
-                    <input type="text" wire:model="kode_eksemplar"
+                    <input type="text" wire:model="kode_eksemplar" value="{{ $kode_eksemplar }}" placeholder="Contoh: EKS-0001-001"
                         class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none">
                     @error('kode_eksemplar')
                         <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
                     @enderror
                 </div>
 
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Status</label>
-                    <select wire:model="status"
-                        class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none">
-                        <option value="tersedia">Tersedia</option>
-                        <option value="rusak">Rusak</option>
-                        <option value="hilang">Hilang</option>
-                    </select>
-                    @error('status')
-                        <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
-                    @enderror
-                </div>
+                @if ($eksemplarId === null)
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                        <select wire:model="status"
+                            class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none">
+                            <option value="tersedia">Tersedia</option>
+                            <option value="rusak">Rusak</option>
+                            <option value="hilang">Hilang</option>
+                        </select>
+                        @error('status')
+                            <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+                        @enderror
+                    </div>
+                @endif
 
                 <div class="flex justify-end gap-2 pt-3">
                     <button type="button" wire:click="closeModal"
@@ -382,6 +452,38 @@ new #[Layout('layouts.app')] #[Title('Eksemplar')] class extends Component {
                         class="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50">
                         <span wire:loading.remove wire:target="save">Simpan</span>
                         <span wire:loading wire:target="save">Menyimpan...</span>
+                    </button>
+                </div>
+            </form>
+        </x-modal>
+    @endif
+
+    @if ($showStatusModal)
+        <x-modal title="Ubah Status Eksemplar" closeAction="closeStatusModal">
+            <form wire:submit="saveStatus" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                    <select wire:model="statusBaru"
+                        class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none">
+                        <option value="tersedia">Tersedia</option>
+                        <option value="rusak">Rusak</option>
+                        <option value="hilang">Hilang</option>
+                    </select>
+                    @error('statusBaru')
+                        <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div class="flex justify-end gap-2 pt-3">
+                    <button type="button" wire:click="closeStatusModal"
+                        class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50">
+                        Batal
+                    </button>
+
+                    <button type="submit" wire:loading.attr="disabled"
+                        class="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50">
+                        <span wire:loading.remove wire:target="saveStatus">Simpan Status</span>
+                        <span wire:loading wire:target="saveStatus">Menyimpan...</span>
                     </button>
                 </div>
             </form>

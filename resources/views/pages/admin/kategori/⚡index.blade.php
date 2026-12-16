@@ -116,38 +116,24 @@ new #[Layout('layouts.app')] #[Title('Kategori')] class extends Component {
 
 <div class="space-y-6">
 
-    {{-- Header --}}
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-            <h1 class="text-2xl font-bold text-gray-800">Kategori Buku</h1>
-            <p class="text-sm text-gray-500 mt-1">
-                Kelola kategori untuk mengelompokkan koleksi buku.
-            </p>
-        </div>
+    <x-page-header title="Kategori Buku"
+        description="Kelola kategori untuk mengelompokkan koleksi buku."
+        :breadcrumbs="[['label' => 'Dashboard', 'url' => route('admin.dashboard')], ['label' => 'Kategori']]">
+        <x-slot:actions>
+            <button wire:click="create"
+                class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700">
+                + Tambah Kategori
+            </button>
+        </x-slot:actions>
+    </x-page-header>
 
-        <button wire:click="create" class="px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
-            + Tambah Kategori
-        </button>
-    </div>
-
-    {{-- Flash Message --}}
-    @if (session('success'))
-        <div class="p-3 rounded-lg bg-green-50 text-green-700 text-sm">
-            {{ session('success') }}
-        </div>
-    @endif
-
-    @if (session('error'))
-        <div class="p-3 rounded-lg bg-red-50 text-red-700 text-sm">
-            {{ session('error') }}
-        </div>
-    @endif
+    <x-flash />
 
     {{-- Table --}}
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm">
 
         <div class="p-4 border-b border-gray-100">
-            <input type="text" wire:model.live.debounce.300ms="search" placeholder="Cari kategori..."
+            <input type="text" wire:model.live.debounce.300ms="search" aria-label="Cari kategori..." placeholder="Cari kategori..."
                 class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none sm:w-80">
         </div>
 
@@ -210,16 +196,18 @@ new #[Layout('layouts.app')] #[Title('Kategori')] class extends Component {
 
     {{-- Modal --}}
     @if ($showModal)
-        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" wire:click.self="closeModal"
+        <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:items-center" wire:click.self="closeModal"
+            role="dialog" aria-modal="true" aria-labelledby="modal-kategori-title"
             x-data x-on:keydown.escape.window="$wire.closeModal()">
-            <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+            <div class="my-auto w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
 
                 <div class="flex justify-between items-center mb-5">
-                    <h2 class="text-lg font-bold text-gray-800">
+                    <h2 id="modal-kategori-title" class="text-lg font-bold text-gray-800">
                         {{ $kategoriId ? 'Edit Kategori' : 'Tambah Kategori' }}
                     </h2>
 
-                    <button wire:click="closeModal" class="text-gray-400 hover:text-gray-700 text-xl">
+                    <button type="button" wire:click="closeModal" aria-label="Tutup"
+                        class="text-gray-400 hover:text-gray-700 text-xl">
                         &times;
                     </button>
                 </div>
@@ -227,11 +215,11 @@ new #[Layout('layouts.app')] #[Title('Kategori')] class extends Component {
                 <form wire:submit="save" class="space-y-4">
 
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">
+                        <label for="form-nama-kategori" class="block text-sm font-medium text-gray-700 mb-1">
                             Nama Kategori
                         </label>
 
-                        <input type="text" wire:model="nama" placeholder="Contoh: Teknologi"
+                        <input id="form-nama-kategori" type="text" wire:model="nama" placeholder="Contoh: Teknologi"
                             class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none">
 
                         @error('nama')

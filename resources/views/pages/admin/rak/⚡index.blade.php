@@ -139,23 +139,22 @@ new #[Layout('layouts.app')] #[Title('Rak')] class extends Component {
 
 <div class="space-y-6">
 
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-            <h1 class="text-2xl font-bold text-gray-800">Rak</h1>
-            <p class="text-sm text-gray-500 mt-1">Kelola lokasi penyimpanan eksemplar buku.</p>
-        </div>
-
-        <button wire:click="create" class="px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
-            + Tambah Rak
-        </button>
-    </div>
+    <x-page-header title="Rak" description="Kelola lokasi penyimpanan eksemplar buku."
+        :breadcrumbs="[['label' => 'Dashboard', 'url' => route('admin.dashboard')], ['label' => 'Rak']]">
+        <x-slot:actions>
+            <button wire:click="create"
+                class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700">
+                + Tambah Rak
+            </button>
+        </x-slot:actions>
+    </x-page-header>
 
     <x-flash />
 
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm">
 
         <div class="p-4 border-b border-gray-100">
-            <input type="text" wire:model.live.debounce.300ms="search" placeholder="Cari kode, nama, atau lokasi..."
+            <input type="text" wire:model.live.debounce.300ms="search" aria-label="Cari kode, nama, atau lokasi..." placeholder="Cari kode, nama, atau lokasi..."
                 class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none sm:w-80">
         </div>
 

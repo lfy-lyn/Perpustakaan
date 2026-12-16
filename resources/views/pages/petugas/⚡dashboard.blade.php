@@ -50,7 +50,7 @@ new #[Layout('layouts.app')] #[Title('Dashboard Pengurus')] class extends Compon
                 'anggota:id,no_anggota,nama',
                 'user:id,nama',
                 'detailPeminjaman' => fn ($query) => $query
-                    ->with(['eksemplar.buku:id,judul,deleted_at', 'denda'])
+                    ->with(['eksemplar.buku:id,judul,deleted_at', 'dendas'])
                     ->orderBy('id'),
             ])
             ->latest('tanggal_pinjam')

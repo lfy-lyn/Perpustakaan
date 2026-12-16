@@ -244,38 +244,24 @@ new #[Layout('layouts.app')] #[Title('Kelola Pengguna')] class extends Component
 
 <div class="space-y-6">
 
-    {{-- Header --}}
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-            <h1 class="text-2xl font-bold text-gray-800">Kelola Pengguna</h1>
-            <p class="text-sm text-gray-500 mt-1">
-                Kelola akun Petugas perpustakaan. Akun yang tidak lagi digunakan sebaiknya dinonaktifkan, bukan dihapus.
-            </p>
-        </div>
+    <x-page-header title="Kelola Pengguna"
+        description="Kelola akun Petugas perpustakaan. Akun yang tidak lagi digunakan sebaiknya dinonaktifkan, bukan dihapus."
+        :breadcrumbs="[['label' => 'Dashboard', 'url' => route('admin.dashboard')], ['label' => 'Pengguna']]">
+        <x-slot:actions>
+            <button wire:click="create"
+                class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700">
+                + Tambah Petugas
+            </button>
+        </x-slot:actions>
+    </x-page-header>
 
-        <button wire:click="create" class="px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
-            + Tambah Petugas
-        </button>
-    </div>
-
-    {{-- Flash Message --}}
-    @if (session('success'))
-        <div class="p-3 rounded-lg bg-green-50 text-green-700 text-sm">
-            {{ session('success') }}
-        </div>
-    @endif
-
-    @if (session('error'))
-        <div class="p-3 rounded-lg bg-red-50 text-red-700 text-sm">
-            {{ session('error') }}
-        </div>
-    @endif
+    <x-flash />
 
     {{-- Table --}}
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm">
 
         <div class="p-4 border-b border-gray-100">
-            <input type="text" wire:model.live.debounce.300ms="search" placeholder="Cari nama atau username..."
+            <input type="text" wire:model.live.debounce.300ms="search" aria-label="Cari nama atau username..." placeholder="Cari nama atau username..."
                 class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none sm:w-80">
         </div>
 
@@ -356,16 +342,18 @@ new #[Layout('layouts.app')] #[Title('Kelola Pengguna')] class extends Component
 
     {{-- Modal Tambah / Edit --}}
     @if ($showFormModal)
-        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" wire:click.self="closeModal"
+        <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:items-center" wire:click.self="closeModal"
+            role="dialog" aria-modal="true"
             x-data x-on:keydown.escape.window="$wire.closeModal()">
-            <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+            <div class="my-auto w-full max-w-md rounded-xl bg-white p-6 shadow-xl" aria-labelledby="modal-pengguna-title">
 
                 <div class="flex justify-between items-center mb-5">
-                    <h2 class="text-lg font-bold text-gray-800">
+                    <h2 id="modal-pengguna-title" class="text-lg font-bold text-gray-800">
                         {{ $userId ? 'Edit Petugas' : 'Tambah Petugas' }}
                     </h2>
 
-                    <button wire:click="closeModal" class="text-gray-400 hover:text-gray-700 text-xl">
+                    <button type="button" wire:click="closeModal" aria-label="Tutup"
+                        class="text-gray-400 hover:text-gray-700 text-xl">
                         &times;
                     </button>
                 </div>
@@ -373,8 +361,8 @@ new #[Layout('layouts.app')] #[Title('Kelola Pengguna')] class extends Component
                 <form wire:submit="save" class="space-y-4">
 
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Nama</label>
-                        <input type="text" wire:model="nama" autocomplete="off"
+                        <label for="form-nama" class="block text-sm font-medium text-gray-700 mb-1">Nama</label>
+                        <input id="form-nama" type="text" wire:model="nama" autocomplete="off"
                             class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none">
                         @error('nama')
                             <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
@@ -382,8 +370,8 @@ new #[Layout('layouts.app')] #[Title('Kelola Pengguna')] class extends Component
                     </div>
 
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Username</label>
-                        <input type="text" wire:model="nama_pengguna" autocomplete="off"
+                        <label for="form-username" class="block text-sm font-medium text-gray-700 mb-1">Username</label>
+                        <input id="form-username" type="text" wire:model="nama_pengguna" autocomplete="off"
                             class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none">
                         @error('nama_pengguna')
                             <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
@@ -392,8 +380,8 @@ new #[Layout('layouts.app')] #[Title('Kelola Pengguna')] class extends Component
 
                     @unless ($userId)
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
-                            <input type="password" wire:model="password" autocomplete="new-password"
+                            <label for="form-password" class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                            <input id="form-password" type="password" wire:model="password" autocomplete="new-password"
                                 class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none">
                             @error('password')
                                 <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
@@ -401,8 +389,8 @@ new #[Layout('layouts.app')] #[Title('Kelola Pengguna')] class extends Component
                         </div>
 
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Konfirmasi Password</label>
-                            <input type="password" wire:model="password_confirmation" autocomplete="new-password"
+                            <label for="form-password-confirmation" class="block text-sm font-medium text-gray-700 mb-1">Konfirmasi Password</label>
+                            <input id="form-password-confirmation" type="password" wire:model="password_confirmation" autocomplete="new-password"
                                 class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none">
                         </div>
                     @endunless
@@ -427,14 +415,16 @@ new #[Layout('layouts.app')] #[Title('Kelola Pengguna')] class extends Component
 
     {{-- Modal Ubah Password --}}
     @if ($showPasswordModal)
-        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" wire:click.self="closeModal"
+        <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:items-center" wire:click.self="closeModal"
+            role="dialog" aria-modal="true"
             x-data x-on:keydown.escape.window="$wire.closeModal()">
-            <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+            <div class="my-auto w-full max-w-md rounded-xl bg-white p-6 shadow-xl" aria-labelledby="modal-password-title">
 
                 <div class="flex justify-between items-center mb-5">
-                    <h2 class="text-lg font-bold text-gray-800">Ubah Password</h2>
+                    <h2 id="modal-password-title" class="text-lg font-bold text-gray-800">Ubah Password</h2>
 
-                    <button wire:click="closeModal" class="text-gray-400 hover:text-gray-700 text-xl">
+                    <button type="button" wire:click="closeModal" aria-label="Tutup"
+                        class="text-gray-400 hover:text-gray-700 text-xl">
                         &times;
                     </button>
                 </div>
@@ -446,8 +436,8 @@ new #[Layout('layouts.app')] #[Title('Kelola Pengguna')] class extends Component
                 <form wire:submit="savePassword" class="space-y-4">
 
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Password Baru</label>
-                        <input type="password" wire:model="password" autocomplete="new-password"
+                        <label for="form-password-baru" class="block text-sm font-medium text-gray-700 mb-1">Password Baru</label>
+                        <input id="form-password-baru" type="password" wire:model="password" autocomplete="new-password"
                             class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none">
                         @error('password')
                             <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
@@ -455,8 +445,8 @@ new #[Layout('layouts.app')] #[Title('Kelola Pengguna')] class extends Component
                     </div>
 
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Konfirmasi Password Baru</label>
-                        <input type="password" wire:model="password_confirmation" autocomplete="new-password"
+                        <label for="form-konfirmasi-baru" class="block text-sm font-medium text-gray-700 mb-1">Konfirmasi Password Baru</label>
+                        <input id="form-konfirmasi-baru" type="password" wire:model="password_confirmation" autocomplete="new-password"
                             class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none">
                     </div>
 

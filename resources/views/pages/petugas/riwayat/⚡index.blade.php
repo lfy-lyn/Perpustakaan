@@ -73,7 +73,7 @@ new #[Layout('layouts.app')] #[Title('Riwayat Transaksi')] class extends Compone
                 'anggota:id,no_anggota,nama,status',
                 'user:id,nama,is_active',
                 'detailPeminjaman' => fn ($query) => $query
-                    ->with(['eksemplar.buku:id,judul,deleted_at', 'denda'])
+                    ->with(['eksemplar.buku:id,judul,deleted_at', 'dendas'])
                     ->orderBy('id'),
             ])
             ->when($this->search !== '', function ($query): void {
@@ -121,7 +121,7 @@ new #[Layout('layouts.app')] #[Title('Riwayat Transaksi')] class extends Compone
                     'anggota',
                     'user:id,nama,nama_pengguna,is_active',
                     'detailPeminjaman' => fn ($query) => $query
-                        ->with(['eksemplar.buku:id,judul,isbn,deleted_at', 'eksemplar.rak:id,kode_rak,nama_rak', 'denda.user:id,nama'])
+                        ->with(['eksemplar.buku:id,judul,isbn,deleted_at', 'eksemplar.rak:id,kode_rak,nama_rak', 'dendas.user:id,nama'])
                         ->orderBy('id'),
                 ])
                 ->find($this->detailId)
@@ -149,12 +149,12 @@ new #[Layout('layouts.app')] #[Title('Riwayat Transaksi')] class extends Compone
         <div class="grid grid-cols-1 gap-3 border-b border-gray-100 p-4 lg:grid-cols-12">
             <div class="lg:col-span-4">
                 <input type="text" wire:model.live.debounce.300ms="search"
-                    placeholder="Cari TRX, anggota, pengurus, kode, atau judul..."
+                    aria-label="Cari TRX, anggota, pengurus, kode, atau judul..." placeholder="Cari TRX, anggota, pengurus, kode, atau judul..."
                     class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 placeholder-gray-400 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none">
             </div>
 
             <div class="lg:col-span-3">
-                <select wire:model.live="statusFilter"
+                <select wire:model.live="statusFilter" aria-label="Filter status transaksi"
                     class="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 shadow-xs transition duration-150 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none">
                     <option value="">Semua status</option>
                     <option value="dipinjam">Sedang Dipinjam</option>
@@ -202,7 +202,7 @@ new #[Layout('layouts.app')] #[Title('Riwayat Transaksi')] class extends Compone
                             $sudahKembali = $trx->detailPeminjaman->whereNotNull('tanggal_dikembalikan')->count();
                             $adaTerlambatAktif = $trx->detailPeminjaman->contains(fn ($d) => ! $d->isDikembalikan() && $d->isTerlambat(now()));
                             $maksHariTelat = $trx->detailPeminjaman->max(fn ($d) => $d->hariTerlambat($d->tanggal_dikembalikan ?? now())) ?? 0;
-                            $totalDenda = $trx->detailPeminjaman->sum(fn ($d) => (int) ($d->denda?->jumlah_denda ?? 0));
+                            $totalDenda = $trx->detailPeminjaman->sum(fn ($d) => (int) $d->dendas->sum('jumlah_denda'));
                             $jatuhTempoPertama = $trx->detailPeminjaman->min('tanggal_jatuh_tempo');
                             $kembaliTerakhir = $trx->detailPeminjaman->whereNotNull('tanggal_dikembalikan')->max('tanggal_dikembalikan');
                         @endphp
@@ -288,11 +288,12 @@ new #[Layout('layouts.app')] #[Title('Riwayat Transaksi')] class extends Compone
     {{-- Modal Detail Transaksi --}}
     @if ($detail)
         <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:items-center"
+            role="dialog" aria-modal="true" aria-labelledby="modal-detail-riwayat-title"
             wire:click.self="closeDetail" x-data x-on:keydown.escape.window="$wire.closeDetail()">
             <div class="my-auto w-full max-w-4xl rounded-xl bg-white p-6 shadow-xl">
                 <div class="mb-5 flex items-center justify-between border-b border-gray-100 pb-4">
                     <div>
-                        <h2 class="text-lg font-bold text-gray-800">Detail Transaksi {{ $detail->nomorTransaksi() }}</h2>
+                        <h2 id="modal-detail-riwayat-title" class="text-lg font-bold text-gray-800">Detail Transaksi {{ $detail->nomorTransaksi() }}</h2>
                         <p class="text-xs text-gray-500">Dipinjam pada {{ $detail->tanggal_pinjam->translatedFormat('d M Y H:i') }}</p>
                     </div>
                     <button type="button" wire:click="closeDetail" class="text-xl text-gray-400 hover:text-gray-700"
@@ -367,13 +368,16 @@ new #[Layout('layouts.app')] #[Title('Riwayat Transaksi')] class extends Compone
                                         @endif
                                     </td>
                                     <td class="px-4 py-3 text-xs">
-                                        @if ($item->denda)
+                                        @if ($item->dendas->isNotEmpty())
                                             <p class="font-semibold text-gray-800">
-                                                Rp{{ number_format((float) $item->denda->jumlah_denda, 0, ',', '.') }}
+                                                Rp{{ number_format((float) $item->dendas->sum('jumlah_denda'), 0, ',', '.') }}
                                             </p>
-                                            <span class="{{ $item->denda->isLunas() ? 'text-green-700' : 'text-red-600' }}">
-                                                {{ $item->denda->isLunas() ? 'Lunas' : 'Belum Dibayar' }}
+                                            <span class="{{ $item->dendas->every(fn ($d) => $d->isLunas()) ? 'text-green-700' : 'text-red-600' }}">
+                                                {{ $item->dendas->every(fn ($d) => $d->isLunas()) ? 'Lunas' : 'Belum Dibayar' }}
                                             </span>
+                                            <p class="mt-0.5 text-xs text-gray-500">
+                                                {{ $item->dendas->map(fn ($d) => $d->labelJenis())->join(', ') }}
+                                            </p>
                                         @else
                                             <span class="text-gray-400">-</span>
                                         @endif
